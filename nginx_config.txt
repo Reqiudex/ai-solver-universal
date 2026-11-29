@@ -1,0 +1,45 @@
+# MAPEO DE DOMINIO LOCAL PARA NGINX
+# 1. Abre el bloc de notas como ADMINISTRADOR.
+# 2. Abre el archivo: C:\Windows\System32\drivers\etc\hosts
+# 3. Añade al final esta línea:
+127.0.0.1   survey-bot.local
+
+#######################################################
+# CONFIGURACIÓN DE NGINX (nginx.conf o sites-enabled)
+#######################################################
+
+server {
+    listen 80;
+    server_name survey-bot.local;
+
+    # Cabeceras CORS obligatorias para Tampermonkey
+    add_header 'Access-Control-Allow-Origin' '*' always;
+    add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;
+    add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization' always;
+
+    location / {
+        # Manejo de Preflight (OPTIONS)
+        if ($request_method = 'OPTIONS') {
+            add_header 'Access-Control-Allow-Origin' '*';
+            add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS';
+            add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization';
+            add_header 'Access-Control-Max-Age' 1728000;
+            add_header 'Content-Type' 'text/plain; charset=utf-8';
+            add_header 'Content-Length' 0;
+            return 204;
+        }
+
+        # Proxy hacia el Backend de Node
+        proxy_pass http://127.0.0.1:25566;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+
+        # Timeouts largos para Gemini
+        proxy_read_timeout 300s;
+        proxy_connect_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}
